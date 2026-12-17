@@ -13,12 +13,15 @@ interface Reading {
 
 interface LiturgicalDay {
 	title: string;
+	date: string;
 	link: string;
 	dailyIcon: string;
 	feastDayTitle: string;
 	fastDesignation: string;
 	feastDayDescription: string;
 	readings: Reading[];
+	prevDate: string | null;
+	nextDate: string | null;
 }
 
 interface SynaxarionStory {
@@ -36,39 +39,124 @@ export default function DailyReadings() {
 	const [activeTab, setActiveTab] = useState<Tab>("readings");
 	const [loading, setLoading] = useState(true);
 
-	const today = new Date().toLocaleDateString("en-US", {
-		weekday: "long",
-		year: "numeric",
-		month: "long",
-		day: "numeric",
-	});
+	const localToday = () => {
+		const d = new Date();
+		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+			d.getDate(),
+		).padStart(2, "0")}`;
+	};
+
+	const [date, setDate] = useState(localToday);
+	const [error, setError] = useState(false);
+
+	const prettyDate = (() => {
+		const [year, month, day] = date.split("-").map(Number);
+		return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+			weekday: "long",
+			year: "numeric",
+			month: "long",
+			day: "numeric",
+		});
+	})();
 
 	useEffect(() => {
-		Promise.all([
-			fetch("/api/daily-readings")
-				.then((r) => r.json())
-				.then(setLiturgicalDays)
-				.catch(() => {}),
-			fetch("https://orthocal.info/api/greek/gregorian/")
-				.then((r) => r.json())
-				.then((data) => setSynaxarion(data.stories || []))
-				.catch(() => {}),
-		]).finally(() => setLoading(false));
+		const fromUrl = new URLSearchParams(window.location.search).get("date");
+		if (fromUrl && /^\d{4}-\d{2}-\d{2}$/.test(fromUrl)) setDate(fromUrl);
 	}, []);
+
+	useEffect(() => {
+		const url = new URL(window.location.href);
+		if (date === localToday()) url.searchParams.delete("date");
+		else url.searchParams.set("date", date);
+		window.history.replaceState({}, "", url.toString());
+	}, [date]);
+
+	useEffect(() => {
+		document.title = `${prettyDate} — Daily Readings — Holy Resurrection Antiochian Orthodox Church`;
+	}, [prettyDate]);
+
+	useEffect(() => {
+		let cancelled = false;
+		setLoading(true);
+		setError(false);
+		setSelectedReading(0);
+		setSelectedSaint(0);
+
+		const [year, month, day] = date.split("-").map(Number);
+
+		Promise.all([
+			fetch(`/api/daily-readings?date=${date}`)
+				.then((r) => {
+					if (!r.ok) throw new Error("No reading for this day");
+					return r.json();
+				})
+				.then((data) => {
+					if (!cancelled) setLiturgicalDays(Array.isArray(data) ? data : []);
+				})
+				.catch(() => {
+					if (!cancelled) {
+						setLiturgicalDays([]);
+						setError(true);
+					}
+				}),
+			fetch(`https://orthocal.info/api/greek/gregorian/${year}/${month}/${day}/`)
+				.then((r) => r.json())
+				.then((data) => {
+					if (!cancelled) setSynaxarion(data.stories || []);
+				})
+				.catch(() => {
+					if (!cancelled) setSynaxarion([]);
+				}),
+		]).finally(() => {
+			if (!cancelled) setLoading(false);
+		});
+
+		return () => {
+			cancelled = true;
+		};
+	}, [date]);
 
 	if (loading) {
 		return (
 			<div style={{ textAlign: "center", padding: "3rem 0", color: "var(--brand-primary)" }}>
-				Loading today's readings...
+				Loading readings...
 			</div>
 		);
 	}
 
 	const day = liturgicalDays[0];
+	const prevDate = day?.prevDate ?? null;
+	const nextDate = day?.nextDate ?? null;
 
 	return (
 		<div className="daily-readings-container">
-			<p className="daily-readings-date">{today}</p>
+			<p className="daily-readings-date">{prettyDate}</p>
+
+			<div className="daily-readings-nav">
+				<button
+					type="button"
+					className="nav-day-btn"
+					disabled={!prevDate}
+					onClick={() => prevDate && setDate(prevDate)}
+				>
+					&larr; Previous Day
+				</button>
+				<button type="button" className="nav-day-today" onClick={() => setDate(localToday())}>
+					Today
+				</button>
+				<button
+					type="button"
+					className="nav-day-btn"
+					disabled={!nextDate}
+					onClick={() => nextDate && setDate(nextDate)}
+				>
+					Next Day &rarr;
+				</button>
+			</div>
+
+			{error && !day && (
+				<p className="daily-readings-empty">No reading is available for this day.</p>
+			)}
 
 			{/* Feast day info */}
 			{day && (

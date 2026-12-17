@@ -49,7 +49,53 @@ import DailyReadings from "../components/DailyReadings";
 		font-family: var(--font-body-stack);
 		font-size: var(--font-size-lg);
 		color: var(--brand-primary);
+		margin-bottom: 1rem;
+	}
+
+	:global(.daily-readings-nav) {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 1rem;
 		margin-bottom: 1.5rem;
+		flex-wrap: wrap;
+	}
+
+	:global(.nav-day-btn),
+	:global(.nav-day-today) {
+		font-family: var(--font-body-stack);
+		font-size: 0.9rem;
+		font-weight: 600;
+		padding: 0.5rem 0.9rem;
+		border-radius: var(--radius-sm, 6px);
+		cursor: pointer;
+		background: transparent;
+	}
+
+	:global(.nav-day-btn) {
+		color: var(--brand-primary);
+		border: 1px solid color-mix(in srgb, var(--brand-primary) 30%, transparent);
+	}
+
+	:global(.nav-day-btn:hover:not(:disabled)) {
+		background: var(--brand-cream);
+	}
+
+	:global(.nav-day-btn:disabled) {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	:global(.nav-day-today) {
+		color: var(--brand-primary);
+		border: 1px solid transparent;
+		text-decoration: underline;
+	}
+
+	:global(.daily-readings-empty) {
+		text-align: center;
+		color: var(--brand-primary);
+		margin: 2rem 0;
 	}
 
 	:global(.daily-readings-feast) {
