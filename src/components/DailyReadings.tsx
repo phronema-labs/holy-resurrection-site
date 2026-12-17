@@ -49,7 +49,7 @@ export default function DailyReadings() {
 				.then((r) => r.json())
 				.then(setLiturgicalDays)
 				.catch(() => {}),
-			fetch("https://orthocal.info/api/gregorian/")
+			fetch("https://orthocal.info/api/greek/gregorian/")
 				.then((r) => r.json())
 				.then((data) => setSynaxarion(data.stories || []))
 				.catch(() => {}),
